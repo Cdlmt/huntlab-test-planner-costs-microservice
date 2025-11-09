@@ -5,21 +5,25 @@ Microservice multi-pays pour le calcul des coûts prévisionnels de planning RH 
 ## 🎯 Problèmes résolus
 
 ### 1. **Gestion correcte des timezones et DST**
+
 - ❌ **Avant** : Calculs en UTC avec `getUTCHours()` → erreurs sur les shifts chevauchant minuit et lors des changements d'heure
 - ✅ **Après** : Utilisation de **Luxon** pour raisonner dans le fuseau horaire local (`Europe/Madrid`, `Europe/Paris`)
 - Le shift du 25-26 octobre 2025 (passage heure d'hiver) est géré correctement : 9h réelles au lieu de 8h
 
 ### 2. **Proratisation précise des majorations**
+
 - ❌ **Avant** : Majoration dimanche appliquée sur tout le shift s'il touche le dimanche
 - ✅ **Après** : Calcul minute par minute avec prorata exact
 - Les majorations nuit et dimanche se cumulent correctement (ex: nuit + dimanche = +20% + +25% = +45%)
 
 ### 3. **Optimisation N+1**
+
 - ❌ **Avant** : `getRates(country)` appelé pour chaque shift → latence proportionnelle au nombre de shifts
 - ✅ **Après** : Cache au niveau requête (`CostRepository`) → 1 seule requête par pays
 - **Serverless-safe** : le cache est scopé à l'instance de repository (pas de cache global mutable)
 
 ### 4. **Validation robuste**
+
 - Validation des paramètres query (`siteId`, `week`, `country`, `tz`)
 - Retour HTTP 400 avec messages d'erreur explicites
 - Vérification du format de date et validité du timezone
@@ -87,14 +91,17 @@ npm start
 ### Cas couverts
 
 1. **Shift nuit→matin avec DST et dimanche** (cas critique)
+
    - Validation des 9h réelles (changement d'heure)
    - Prorata correct 22:00-00:00 (nuit semaine) vs 00:00-06:00 (nuit dimanche)
 
 2. **Proratisation dimanche vs semaine**
+
    - Majoration dimanche appliquée uniquement aux minutes du dimanche
    - Shift traversant minuit samedi→dimanche
 
 3. **Règles France vs Espagne**
+
    - Taux différents (€13/h FR vs €12/h ES)
    - Majorations différentes (dimanche +50% FR vs +25% ES)
 
@@ -118,17 +125,19 @@ npm test:watch
 ## 📊 Exemple de résultat
 
 **Requête** :
+
 ```bash
 GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
 ```
 
 **Réponse** :
+
 ```json
 {
   "siteId": "site1",
   "week": "2025-10-20",
   "country": "ES",
-  "totalCost": 270.60,
+  "totalCost": 270.6,
   "breakdown": [
     {
       "shiftId": "s1",
@@ -138,7 +147,7 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
       "nightMinutes": 120,
       "sundayMinutes": 0,
       "nightAndSundayMinutes": 420,
-      "cost": 150.60
+      "cost": 150.6
     },
     {
       "shiftId": "s2",
@@ -148,7 +157,7 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
       "nightMinutes": 0,
       "sundayMinutes": 480,
       "nightAndSundayMinutes": 0,
-      "cost": 120.00
+      "cost": 120.0
     }
   ]
 }
@@ -157,11 +166,13 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
 ## 🎯 Périmètre du service (Bounded Context)
 
 ### Responsabilités
+
 - **Calcul de coûts prévisionnels** basés sur les shifts planifiés
 - Application des **règles pays** (majorations, taux horaires)
 - Gestion des **cas bord** (DST, minuit, jours fériés)
 
 ### Hors périmètre
+
 - **Planification** des shifts (fait par le smart planner)
 - **Paie réelle** (peut différer du prévisionnel)
 - **Gestion des absences** (maladie, congés)
@@ -199,6 +210,7 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
 ```
 
 **Pattern événementiel** :
+
 - Le smart planner publie `schedule.updated` sur SNS
 - SQS filtre les événements pertinents
 - Lambda worker recalcule de manière asynchrone
@@ -209,14 +221,17 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
 ### Compromis actuels
 
 1. **Calcul minute par minute**
+
    - ✅ Précision maximale pour les cas DST et minuit
    - ⚠️ Peut être optimisé pour de très longs shifts (découpe en segments)
 
 2. **Cache request-scoped**
+
    - ✅ Serverless-safe, pas de side-effects
    - ⚠️ Pas de cache inter-requêtes (acceptable pour ce use case)
 
 3. **Repository simulé**
+
    - ✅ Facilite les tests sans DB réelle
    - ⚠️ En prod : ajouter vraie couche Postgres/DynamoDB
 
@@ -227,12 +242,15 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
 ## 🚀 Next Steps (évolutions)
 
 ### Court terme
+
 1. **Observabilité**
+
    - Métriques CloudWatch/Datadog (latence, coût moyen, erreurs)
    - Logging structuré (JSON) avec contexte (siteId, country, week)
    - Tracing distribué (X-Ray, OpenTelemetry)
 
 2. **Règles métier**
+
    - Jours fériés par pays (actuellement seulement dimanche)
    - Majorations par contrat (CDI, CDD, intérim)
    - Versioning des règles (règles appliquées = règles au moment du shift)
@@ -243,12 +261,15 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
    - Idempotence (clé d'idempotence dans header)
 
 ### Moyen terme
+
 4. **Performance**
+
    - Cache Redis pour les règles pays (TTL 1h)
    - Batch processing pour recalcul de masse
    - Pagination sur le endpoint API
 
 5. **Contracts & Versioning**
+
    - OpenAPI spec avec validation automatique
    - Versioning de l'API (v1, v2)
    - Consumer-driven contracts pour les frontends
@@ -259,7 +280,9 @@ GET /v1/costs?siteId=site1&week=2025-10-20&country=ES&tz=Europe/Madrid
    - Tests de propriétés (fast-check) pour les calculs
 
 ### Long terme
+
 7. **Multi-région**
+
    - Déploiement multi-région pour latence
    - Gestion des données pays-résident
    - Conformité RGPD par région
@@ -294,6 +317,7 @@ planner-costs-microservice/
 ## 🔐 Sécurité (bonus)
 
 ### Rate limiting par siteId
+
 ```typescript
 // Middleware simple de rate limiting
 const rateLimitMap = new Map<string, number[]>();
@@ -309,7 +333,7 @@ function rateLimitBySite(req: Request, res: Response, next: NextFunction) {
   }
 
   const timestamps = rateLimitMap.get(siteId)!;
-  const recentRequests = timestamps.filter(t => now - t < windowMs);
+  const recentRequests = timestamps.filter((t) => now - t < windowMs);
 
   if (recentRequests.length >= maxRequests) {
     res.status(429).json({ error: 'Too many requests' });
@@ -322,11 +346,10 @@ function rateLimitBySite(req: Request, res: Response, next: NextFunction) {
 }
 ```
 
-## 👥 Contributeurs
+## Questions
 
-Exercice technique Skello - Microservice de coûts multi-pays
+Pour toute question ou clarification, contactez : **yhanis@huntlab.fr**
 
-## 📄 Licence
+---
 
-ISC
-
+**Bon courage ! 🚀**
