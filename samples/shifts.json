@@ -1,0 +1,67 @@
+{
+  "description": "Sample shifts data for testing DST and Sunday bonuses",
+  "timezone": "Europe/Madrid",
+  "dstTransition": "2025-10-26T03:00:00 → 02:00:00 (clock goes back 1 hour)",
+  "shifts": [
+    {
+      "id": "s1",
+      "employeeId": "e1",
+      "start": "2025-10-25T22:00:00",
+      "end": "2025-10-26T06:00:00",
+      "description": "Critical case: Night shift crossing midnight, Sunday, and DST",
+      "expectedDuration": "9 hours (540 minutes) due to DST gain",
+      "breakdown": {
+        "saturday_night_22_00": "2 hours (120 min) - night bonus only",
+        "sunday_night_00_06": "7 hours (420 min) - night + sunday bonuses (cumulative)"
+      }
+    },
+    {
+      "id": "s2",
+      "employeeId": "e2",
+      "start": "2025-10-26T10:00:00",
+      "end": "2025-10-26T18:00:00",
+      "description": "Regular Sunday daytime shift",
+      "expectedDuration": "8 hours (480 minutes)",
+      "breakdown": {
+        "sunday_day_10_18": "8 hours (480 min) - sunday bonus only (no night)"
+      }
+    },
+    {
+      "id": "s3",
+      "employeeId": "e3",
+      "start": "2025-10-27T09:00:00",
+      "end": "2025-10-27T17:00:00",
+      "description": "Regular weekday daytime shift",
+      "expectedDuration": "8 hours (480 minutes)",
+      "breakdown": {
+        "weekday_09_17": "8 hours (480 min) - base rate only (no bonuses)"
+      }
+    },
+    {
+      "id": "s4",
+      "employeeId": "e4",
+      "start": "2025-10-25T23:00:00",
+      "end": "2025-10-26T03:00:00",
+      "description": "Pro-rata test: shift spanning Saturday night into Sunday morning",
+      "expectedDuration": "4 hours (240 minutes)",
+      "breakdown": {
+        "saturday_night_23_00": "1 hour (60 min) - night bonus only",
+        "sunday_night_00_03": "3 hours (180 min) - night + sunday bonuses"
+      }
+    }
+  ],
+  "rules_ES": {
+    "baseRate": 12,
+    "nightRate": 0.20,
+    "sundayRate": 0.25,
+    "nightStart": 22,
+    "nightEnd": 6
+  },
+  "expectedCosts_ES": {
+    "s1": 150.60,
+    "s2": 120.00,
+    "s3": 96.00,
+    "s4": 66.60
+  }
+}
+

@@ -1,0 +1,18 @@
+# Assessment Solution Files (DO NOT COMMIT)
+SOLUTION.md
+BRIEF.md
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+
+# Environment
+.env
+
+# Logs
+*.log
+
+# Coverage
+coverage/
